@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<title>Wortschatz Reader</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16181a">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f1ea;--fg:#1d1d1b;--card:#fff;--mut:#6b685f;--acc:#0d7c7c;--gold:#b8860b;--line:#d9d4c7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181a;--fg:#ecebe6;--card:#222527;--mut:#9a978e;--acc:#3fc1c1;--gold:#e0b84a;--line:#34383b}}
+:root[data-theme="dark"]{--bg:#16181a;--fg:#ecebe6;--card:#222527;--mut:#9a978e;--acc:#3fc1c1;--gold:#e0b84a;--line:#34383b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:5;height:56px;box-sizing:border-box;display:flex;gap:8px;align-items:center;padding:0 12px;background:var(--card);border-bottom:1px solid var(--line)}
+#hspace{height:56px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
+h1{font-size:17px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gold)}
+#fs{padding:8px 11px;font-size:18px;line-height:1}
+#xfs{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;z-index:12;display:none;padding:6px 12px;font-size:13px;background:var(--card);color:var(--acc);opacity:.92;box-shadow:0 2px 8px #0003}
+body.focus header,body.focus #hspace{display:none}
+body.focus #xfs{display:block}
+button,label.btn{font:inherit;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:10px;padding:8px 12px;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+#pages{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 8px 90px;width:max-content;min-width:100vw;box-sizing:border-box}
+.page{position:relative;background:#fff;box-shadow:0 1px 6px #0003;flex:none}
+.page canvas{display:block;width:100%;height:100%}
+.hl{position:absolute;inset:0;pointer-events:none}
+.hl div{position:absolute;background:rgba(255,235,59,.42);border-radius:2px}
+.hl div.k{background:rgba(76,175,80,.38)}
+.textLayer{position:absolute;inset:0;line-height:1;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.textLayer span{position:absolute;white-space:pre;color:transparent;transform-origin:0 0}
+#empty{margin:60px 24px;text-align:center;color:var(--mut);width:calc(100vw - 48px);box-sizing:border-box}
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:90vw;background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+#toast button{margin-left:12px;padding:2px 10px;background:transparent;color:var(--bg);border-color:var(--bg)}
+#card{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 64px);z-index:14;display:none;max-height:45vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 4px 16px #0004}
+#card .ch{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#card .ch b{color:var(--gold)}
+#card .ch button{padding:2px 10px}
+#cm{white-space:pre-wrap;font-size:15px;margin-top:6px}
+#toast.on{opacity:1}
+#zoom{position:fixed;right:10px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:12;display:none;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:4px;box-shadow:0 2px 8px #0003}
+#zoom button{width:40px;height:40px;padding:0;border-radius:50%;font-size:22px;line-height:1}
+#zoom span{min-width:46px;text-align:center;font-size:13px;color:var(--mut)}
+#sheet{position:fixed;inset:auto 0 0 0;max-height:80%;background:var(--card);border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(100%);transition:transform .25s;z-index:15;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+#sheet.open{transform:none}
+.bar{display:flex;gap:8px;padding:12px;flex-wrap:wrap;align-items:center}
+.bar b{flex:1}
+.opt{display:block;padding:0 12px 8px;font-size:13px;color:var(--mut)}
+#psheet{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(100%);transition:transform .25s;z-index:16;padding-bottom:env(safe-area-inset-bottom,0px)}
+#psheet.open{transform:none}
+#pin{display:block;box-sizing:border-box;width:calc(100% - 24px);margin:0 12px;height:40vh;font:13px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px}
+#pmsg{padding:8px 12px 12px;font-size:13px;color:var(--mut)}
+#list{overflow:auto;padding:0 12px;flex:1;min-height:60px}
+.w{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.w small{display:block;color:var(--mut)}
+.w button{padding:2px 10px}
+#out{margin:8px 12px 12px;height:90px;font:12px monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px}
+</style></head>
+<body>
+<header>
+  <h1>Wortschatz Reader</h1>
+  <label class="btn">Open PDF<input id="file" type="file" accept="application/pdf" hidden></label>
+  <button id="fs" class="ghost" aria-label="Full screen" title="Full screen">⛶</button>
+  <button id="words" class="ghost">Words (0)</button>
+</header>
+<button id="xfs" class="ghost">✕ Exit full screen</button>
+<div id="hspace"></div>
+<div id="empty">Open a PDF magazine, then <b>long-press any word</b> to save it.<br>Everything stays on your device.</div>
+<div id="pages"></div>
+<div id="zoom"><button id="zout" class="ghost" aria-label="Zoom out">&minus;</button><span id="zlbl">100%</span><button id="zin" aria-label="Zoom in">+</button></div>
+<div id="toast"></div>
+<div id="card"><div class="ch"><b id="cw"></b><button id="cx" class="ghost" aria-label="Close">✕</button></div><div id="cm"></div></div>
+<div id="sheet">
+  <div class="bar"><b id="stats">Saved words</b><button id="copy">Copy AI prompt</button><button id="pbtn">Paste answer</button><button id="xbtn" class="ghost">Export</button><button id="ibtn" class="ghost">Import</button><input id="ifile" type="file" accept=".json,.txt,application/json" hidden><button id="clear" class="ghost">Clear</button><button id="close" class="ghost">Close</button></div>
+  <label class="opt"><input type="checkbox" id="stem"> Also highlight other forms of a saved word (e.g. ernte, ernten)</label>
+  <div id="list"></div>
+  <textarea id="out" readonly placeholder="Prompt appears here if copying is blocked"></textarea>
+  <div style="padding:0 12px 12px"><a href="https://aistudio.google.com/prompts/new_chat" target="_blank" rel="noopener" style="color:var(--acc)">Open Google AI Studio &rarr;</a></div>
+</div>
+<div id="psheet">
+  <div class="bar"><b>Paste Google AI's answer</b><button id="psave">Save meanings</button><button id="pcancel" class="ghost">Cancel</button></div>
+  <textarea id="pin" placeholder="Paste the AI's answer here (or a backup you exported)"></textarea>
+  <div id="pmsg"></div>
+</div>
+<script src="lib/pdf.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='wortschatz.words',POS='wortschatz.pos',ZK='wortschatz.zoom',HDR=60;
+const TAIL=/(\p{L}+)-\s*$/u,HEAD=/^\s*(\p{L}+)/u;
+let words=[];
+try{words=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(words))}catch(e){}}
+function toast(t,undo,ms){
+  const el=$('toast');el.textContent=t;
+  if(undo){
+    const b=document.createElement('button');b.textContent='Undo';
+    b.onclick=()=>{undo();el.classList.remove('on');el.style.pointerEvents='none'};
+    el.appendChild(b);
+  }
+  el.style.pointerEvents=undo?'auto':'none';
+  el.classList.add('on');clearTimeout(toast.t);
+  toast.t=setTimeout(()=>{el.classList.remove('on');el.style.pointerEvents='none'},ms||(undo?4500:1400));
+}
+
+/* ---------- highlighting (only pages near the screen are touched) ---------- */
+let hv=0,exact=new Map(),stems=new Map(),stemOn=true;
+try{stemOn=localStorage.getItem('wortschatz.stem')!=='0'}catch(e){}
+const SUF=['','e','en','er','es','em','n','s','st','t','te','ten','tem','ter','tes','et','ete','eten','est','ern'];
+const CUT=['eten','tem','ter','tes','ete','est','ern','ten','en','er','es','em','te','et','st','e','n','s','t'];
+function stemOf(w){w=w.toLowerCase();for(const s of CUT)if(w.endsWith(s)&&w.length-s.length>=4)return w.slice(0,-s.length);return w}
+function lookup(tok,force){
+  tok=tok.toLowerCase();
+  let e=exact.get(tok);if(e)return e;
+  if(!(stemOn||force))return null;
+  for(const s of SUF){
+    if(s&&!tok.endsWith(s))continue;
+    const st=s?tok.slice(0,-s.length):tok;
+    if(st.length<3)continue;
+    e=stems.get(st);if(e)return e;
+  }
+  return null;
+}
+const pageEls=[];
+function sib(s,dir){let n=s[dir];while(n&&n.tagName!=='SPAN')n=n[dir];return n}
+function onNextLine(a,b){const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();return rb.top>ra.top+ra.height*0.5}
+function highlight(d){
+  const tl=d._tl;if(!tl)return;
+  d._hv=hv;
+  const ov=d._ov;ov.textContent='';
+  if(!words.length)return;
+  const pr=d.getBoundingClientRect(),frag=document.createDocumentFragment();
+  const box=(node,s,e,k)=>{
+    const r=document.createRange();r.setStart(node,s);r.setEnd(node,e);
+    for(const q of r.getClientRects()){
+      const x=document.createElement('div');if(k)x.className='k';
+      x.style.cssText='left:'+(q.left-pr.left)+'px;top:'+(q.top-pr.top-1)+'px;width:'+q.width+'px;height:'+(q.height+2)+'px';
+      frag.appendChild(x);
+    }
+  };
+  const spans=[...tl.children].filter(n=>n.tagName==='SPAN');
+  spans.forEach(s=>{
+    const node=s.firstChild;if(!node||node.nodeType!==3)return;
+    for(const m of node.textContent.matchAll(/\p{L}+/gu)){
+      const e=lookup(m[0]);
+      if(e)box(node,m.index,m.index+m[0].length,e.k);
+    }
+  });
+  // words split by a hyphen at a line break ("breit-" / "ete" = "breitete")
+  spans.forEach((s,i)=>{
+    const n=spans[i+1];
+    if(!n||!s.firstChild||!n.firstChild||s.firstChild.nodeType!==3||n.firstChild.nodeType!==3)return;
+    const m=s.textContent.match(TAIL),h=n.textContent.match(HEAD);
+    if(!m||!h||!onNextLine(s,n))return;
+    const e=lookup(m[1]+h[1]);if(!e)return;
+    box(s.firstChild,m.index,m.index+m[1].length+1,e.k);
+    box(n.firstChild,h[0].length-h[1].length,h[0].length,e.k);
+  });
+  ov.appendChild(frag);
+}
+function hlVisible(){
+  const H=innerHeight;
+  for(const d of pageEls){
+    if(!d._tl||d._hv===hv)continue;
+    const r=d.getBoundingClientRect();
+    if(r.bottom>-H&&r.top<2*H)highlight(d);
+  }
+}
+function rebuildHL(){
+  hv++;
+  exact=new Map();stems=new Map();
+  words.forEach(w=>{exact.set(w.word.toLowerCase(),w);stems.set(stemOf(w.word),w)});
+  hlVisible();
+}
+
+/* ---------- saved words list ---------- */
+function renderList(){
+  const nY=words.filter(w=>!w.k).length,nG=words.length-nY;
+  $('words').textContent='Words ('+nY+')';
+  $('stats').innerHTML='Saved words<small style="display:block;font-weight:400;color:var(--mut)">🟡 '+nY+' new · 🟢 '+nG+' known</small>';
+  rebuildHL();
+  $('list').innerHTML='';
+  [...words.keys()].reverse().forEach(i=>{
+    const w=words[i];
+    const d=document.createElement('div');d.className='w';
+    const l=document.createElement('div');l.style.flex='1';
+    l.textContent=(w.k?'🟢 ':'🟡 ')+w.word+(w.m?' 📖':'');
+    if(w.ctx){const s=document.createElement('small');s.textContent=w.ctx;l.appendChild(s)}
+    if(w.m){
+      const mb=document.createElement('div');mb.textContent=w.m;
+      mb.style.cssText='white-space:pre-wrap;font-size:14px;margin-top:6px;display:none';
+      l.appendChild(mb);l.style.cursor='pointer';
+      l.onclick=()=>{mb.style.display=mb.style.display==='none'?'block':'none'};
+    }
+    const b=document.createElement('button');b.className='ghost';b.textContent='✕';
+    b.onclick=()=>{words.splice(i,1);persist();renderList()};
+    d.append(l,b);$('list').appendChild(d);
+  });
+  if(!words.length)$('list').innerHTML='<p style="color:var(--mut)">No words yet.</p>';
+}
+function buildPrompt(){
+  const list=words.filter(w=>!w.k).map(w=>'- '+w.word+(w.ctx?'  (context: “'+w.ctx+'”)':'')).join('\n');
+  return 'I will give you German words (either grouped, smushed together, or in phrases). For every word:\n'+
+  'Separate and identify it clearly with its meaning (and article if it\'s a noun).\n'+
+  'Explain it using logic and a mnemonic.\n'+
+  'Crucial: If the word is derived from a root (e.g., compound, prefixed verb, or noun base), you must also mnemonize/logically explain that core root word (e.g., for bestraft, explain the root die Strafe).\n'+
+  'Keep each word strictly to a maximum of 2 lines.\n\nWords:\n'+list;
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    $('out').value=t;$('out').select();
+    try{return document.execCommand('copy')}catch(e2){return false}
+  }
+}
+$('copy').onclick=async()=>{
+  const nw=words.filter(w=>!w.k);
+  if(!nw.length)return toast(words.length?'No new words – all are green':'Save some words first');
+  const p=buildPrompt();$('out').value=p;
+  const ok=await copyText(p);
+  nw.forEach(w=>w.k=true);persist();renderList();
+  toast(ok?'Prompt copied – words turned green':'Select and copy the text below');
+};
+let clr=null;
+$('clear').onclick=()=>{
+  if(!words.length)return toast('Nothing to clear');
+  if(!clr){
+    $('clear').textContent='Tap again to confirm';
+    clr=setTimeout(()=>{clr=null;$('clear').textContent='Clear'},3000);
+    return;
+  }
+  clearTimeout(clr);clr=null;$('clear').textContent='Clear';
+  words=[];persist();renderList();toast('All words cleared');
+};
+$('words').onclick=()=>$('sheet').classList.add('open');
+$('close').onclick=()=>$('sheet').classList.remove('open');
+/* ---------- full screen / reading mode ---------- */
+async function enterFS(){
+  if(document.body.classList.contains('focus'))return;
+  document.body.classList.add('focus');scrollBy(0,-56);
+  const el=document.documentElement,can=document.fullscreenEnabled||document.webkitFullscreenEnabled;
+  if(can){
+    try{
+      if(el.requestFullscreen)await el.requestFullscreen();else el.webkitRequestFullscreen();
+      return;
+    }catch(e){}
+  }
+  toast("Phone full screen is blocked here, so only this app's bar is hidden.",null,4500);
+}
+function exitFS(){
+  if(!document.body.classList.contains('focus'))return;
+  document.body.classList.remove('focus');scrollBy(0,56);
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+}
+$('fs').onclick=enterFS;
+$('xfs').onclick=exitFS;
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)exitFS()});
+$('stem').checked=stemOn;
+$('stem').onchange=()=>{stemOn=$('stem').checked;try{localStorage.setItem('wortschatz.stem',stemOn?'1':'0')}catch(e){}rebuildHL()};
+
+/* ---------- paste the AI answer: attach meanings to saved words ---------- */
+const STOP=new Set(['der','die','das','plural','of','from','participle','the','pl','sg','past','adj','comparative','superlative','n','m','f','noun','verb','adjective']);
+function splitHead(s){
+  let d=0;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(c==='(')d++;
+    else if(c===')')d=Math.max(0,d-1);
+    else if(!d){
+      if(c===':'&&s[i+1]===' ')return i;
+      if((c==='='||c==='–'||c==='—')&&s[i-1]===' '&&s[i+1]===' ')return i;
+    }
+  }
+  return -1;
+}
+function parseAnswer(txt){
+  txt=txt.replace(/\\(?:rightarrow|to)\b/g,'→').replace(/\$/g,'');
+  const miss=[];let hit=0;
+  txt.replace(/\r/g,'').split(/\n\s*\n|\n(?=\s*[-*•]\s+\S)/).forEach(b=>{
+    const flat=b.replace(/\s+/g,' ').trim().replace(/^[-*•]\s+/,'');
+    const at=splitHead(flat);
+    if(at<1)return;
+    const head=flat.slice(0,at).trim();
+    const main=head.replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:der|die|das)\s+/i,'');
+    let e=words.find(w=>w.word.toLowerCase()===main.toLowerCase());
+    if(!e){
+      const toks=new Set((head.match(/\p{L}+/gu)||[]).map(t=>t.toLowerCase()).filter(t=>!STOP.has(t)));
+      e=words.find(w=>toks.has(w.word.toLowerCase()));
+    }
+    if(!e&&main)e=lookup(main.split(' ')[0],true);
+    if(!e){miss.push(main||head);return}
+    e.m=flat.replace(/\s+((?:Logic\/Mnemonic|Root\/Mnemonic|Mnemonic|Logic):)/g,'\n$1');
+    hit++;
+  });
+  return {hit,miss};
+}
+/* ---------- backup: export / import your words and meanings ---------- */
+function importBackup(txt){
+  let o;try{o=JSON.parse(txt)}catch(e){return null}
+  const arr=Array.isArray(o)?o:(o&&o.words);
+  if(!Array.isArray(arr))return null;
+  let add=0;
+  arr.forEach(x=>{
+    if(!x||typeof x.word!=='string')return;
+    const ex=words.find(w=>w.word.toLowerCase()===x.word.toLowerCase());
+    if(!ex){
+      const n={word:x.word,ctx:x.ctx||'',k:!!x.k};if(x.m)n.m=x.m;
+      words.push(n);add++;
+    }else if(!ex.m&&x.m)ex.m=x.m;
+  });
+  persist();renderList();
+  return add;
+}
+$('xbtn').onclick=async()=>{
+  if(!words.length)return toast('Nothing to export yet');
+  const j=JSON.stringify({app:'wortschatz',v:1,words});
+  $('out').value=j;
+  try{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));
+    a.download='wortschatz-backup.json';
+    document.body.appendChild(a);a.click();a.remove();
+  }catch(e){}
+  const ok=await copyText(j);
+  toast(ok?'Backup copied (and saved as a file if your browser allows)':'Select and copy the backup text in the box below',null,3500);
+};
+$('ibtn').onclick=()=>$('ifile').click();
+$('ifile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const n=importBackup(await f.text());
+  toast(n===null?'That file is not a Wortschatz backup':'Imported '+n+' new words',null,2500);
+};
+$('pbtn').onclick=()=>{$('pmsg').textContent='';$('psheet').classList.add('open')};
+$('pcancel').onclick=()=>$('psheet').classList.remove('open');
+$('psave').onclick=()=>{
+  const t=$('pin').value.trim();
+  if(!t){$('pmsg').textContent='Paste the answer first.';return}
+  const imp=/^\s*[\[{]/.test(t)?importBackup(t):null;
+  if(imp!==null){$('pin').value='';$('psheet').classList.remove('open');toast('Imported '+imp+' new words',null,2500);return}
+  const {hit,miss}=parseAnswer(t);
+  if(!hit){$('pmsg').textContent='No entries recognised. Each word should look like "die Trauben (…) = grapes" with a blank line between words.';return}
+  persist();renderList();
+  $('pin').value='';
+  if(miss.length){$('pmsg').textContent='Saved '+hit+'. Not matched to a saved word: '+miss.join(', ')}
+  else{$('psheet').classList.remove('open');toast('Meanings saved for '+hit+' words')}
+};
+function showCard(tok,e){
+  $('cw').textContent=(tok.toLowerCase()===e.word.toLowerCase()?e.word:tok+' (form of '+e.word+')')+(e.k?' 🟢':' 🟡');
+  $('cm').textContent=e.m||'No meaning saved yet. Copy the prompt, get the answer from AI Studio, then tap "Paste answer" in the Words list.';
+  $('card').style.display='block';
+}
+function hideCard(){$('card').style.display='none'}
+$('cx').onclick=hideCard;
+
+/* ---------- long-press to save ---------- */
+function wordAt(x,y){
+  const r=document.caretRangeFromPoint?document.caretRangeFromPoint(x,y):null;
+  if(!r||r.startContainer.nodeType!==3)return null;
+  const t=r.startContainer.textContent;let a=r.startOffset,b=a;
+  const L=/\p{L}/u;
+  while(a>0&&L.test(t[a-1]))a--;
+  while(b<t.length&&L.test(t[b]))b++;
+  if(b-a<2)return null;
+  const sp=r.startContainer.parentElement&&r.startContainer.parentElement.closest('.textLayer > span');
+  const full=(sp?sp.textContent:t).trim();
+  let word=t.slice(a,b),ctx=full;
+  if(sp&&sp.firstChild===r.startContainer){
+    const nx=sib(sp,'nextElementSibling'),pv=sib(sp,'previousElementSibling');
+    const m=t.match(TAIL);
+    if(m&&a===m.index&&b===m.index+m[1].length&&nx&&onNextLine(sp,nx)&&HEAD.test(nx.textContent)){
+      word=m[1]+nx.textContent.match(HEAD)[1];ctx=full+' '+nx.textContent.trim();
+    }else if(pv&&a===t.length-t.trimStart().length&&onNextLine(pv,sp)&&TAIL.test(pv.textContent)){
+      word=pv.textContent.match(TAIL)[1]+t.slice(a,b);ctx=pv.textContent.trim()+' '+full;
+    }
+  }
+  return {word,ctx:ctx.slice(0,140)};
+}
+function tapAt(x,y){
+  const h=wordAt(x,y),e=h&&lookup(h.word);
+  if(e)showCard(h.word,e);else hideCard();
+}
+function attachLongPress(el){
+  let timer,sx,sy,t0=0,fired=false,moved=false;
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('pointerdown',e=>{
+    sx=e.clientX;sy=e.clientY;t0=Date.now();fired=false;moved=false;
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      fired=true;
+      const h=wordAt(sx,sy);if(!h)return;
+      const ex=words.find(w=>w.word.toLowerCase()===h.word.toLowerCase());
+      if(ex){
+        if(ex.k){ex.k=false;persist();renderList();return toast('Marked as new again: '+ex.word,()=>{ex.k=true;persist();renderList()})}
+        return toast('Already saved: '+h.word);
+      }
+      words.push(h);persist();renderList();
+      toast('Saved: '+h.word,()=>{const i=words.indexOf(h);if(i>-1){words.splice(i,1);persist();renderList()}});
+      if(navigator.vibrate)navigator.vibrate(30);
+    },420);
+  });
+  const cancel=()=>clearTimeout(timer);
+  el.addEventListener('pointerup',()=>{cancel();if(!fired&&!moved&&Date.now()-t0<400)tapAt(sx,sy)});
+  el.addEventListener('pointercancel',cancel);
+  el.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>10){moved=true;cancel()}});
+}
+
+/* ---------- storage: remember the book and the place ---------- */
+function idb(){return new Promise((res,rej)=>{const q=indexedDB.open('wortschatz',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function kvSet(k,v){try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
+async function kvGet(k){try{const d=await idb();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return null}}
+
+/* ---------- pages: load/unload as you scroll, zoom inside the app ---------- */
+pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+const ZOOMS=[1,1.5,2,2.5,3];
+let zoom=1;try{zoom=parseFloat(localStorage.getItem(ZK))||1}catch(e){}
+if(!ZOOMS.includes(zoom))zoom=1;
+let curName=null,curPdf=null,restoring=false;
+
+const io=new IntersectionObserver(es=>es.forEach(en=>{
+  if(en.isIntersecting)draw(en.target);else unload(en.target);
+}),{rootMargin:'1200px 0px'});
+
+function unload(d){
+  d._tok=(d._tok||0)+1;
+  if(d._task){try{d._task.cancel()}catch(e){}d._task=null}
+  d.textContent='';d._tl=null;d._ov=null;d._on=false;
+}
+async function draw(d){
+  if(d._on)return;
+  d._on=true;
+  const tok=d._tok=(d._tok||0)+1,p=d._p;
+  try{
+    const vp=p.getViewport({scale:d._sc});
+    let out=Math.min(devicePixelRatio||1,2);
+    if(vp.width*out>3000)out=3000/vp.width;
+    const cv=document.createElement('canvas');
+    cv.width=Math.floor(vp.width*out);cv.height=Math.floor(vp.height*out);
+    d.appendChild(cv);
+    d._task=p.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:[out,0,0,out,0,0]});
+    await d._task.promise;
+    if(tok!==d._tok)return;
+    const ov=document.createElement('div');ov.className='hl';d.appendChild(ov);
+    const tl=document.createElement('div');tl.className='textLayer';d.appendChild(tl);
+    tl.style.setProperty('--scale-factor',d._sc);
+    const content=await p.getTextContent();
+    if(tok!==d._tok)return;
+    await pdfjsLib.renderTextLayer({textContentSource:content,container:tl,viewport:vp}).promise;
+    if(tok!==d._tok)return;
+    attachLongPress(tl);
+    d._tl=tl;d._ov=ov;
+    highlight(d);
+  }catch(e){if(tok===d._tok)d._on=false}
+}
+function anchor(){
+  for(let i=0;i<pageEls.length;i++){
+    const r=pageEls[i].getBoundingClientRect();
+    if(r.bottom>HDR)return {i,frac:Math.max(0,HDR-r.top)/r.height};
+  }
+  return null;
+}
+function scrollToAnchor(a,x){
+  const d=a&&pageEls[a.i];if(!d)return;
+  scrollTo(x==null?scrollX:x,Math.max(0,d.getBoundingClientRect().top+scrollY-HDR+a.frac*d.offsetHeight));
+}
+function layout(){
+  const base=Math.min(innerWidth-16,900),w=Math.round(base*zoom);
+  pageEls.forEach(d=>{
+    unload(d);io.unobserve(d);
+    d._w=w;d._sc=w/d._v0w;
+    d.style.width=w+'px';d.style.height=Math.round(d._v0h*d._sc)+'px';
+  });
+  $('zlbl').textContent=Math.round(zoom*100)+'%';
+  pageEls.forEach(d=>io.observe(d));
+}
+function setZoom(z){
+  if(z===zoom)return;
+  const a=anchor(),de=document.documentElement,cx=(scrollX+innerWidth/2)/Math.max(de.scrollWidth,1);
+  zoom=z;try{localStorage.setItem(ZK,String(z))}catch(e){}
+  restoring=true;
+  layout();
+  scrollToAnchor(a,Math.max(0,cx*de.scrollWidth-innerWidth/2));
+  setTimeout(()=>{restoring=false},500);
+}
+$('zin').onclick=()=>{const i=ZOOMS.indexOf(zoom);if(i<ZOOMS.length-1)setZoom(ZOOMS[i+1])};
+$('zout').onclick=()=>{const i=ZOOMS.indexOf(zoom);if(i>0)setZoom(ZOOMS[i-1])};
+
+function savePos(){
+  if(restoring||!curName)return;
+  const a=anchor();if(!a)return;
+  try{localStorage.setItem(POS,JSON.stringify({name:curName,i:a.i,frac:a.frac}))}catch(e){}
+}
+let st;
+addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{savePos();hlVisible()},200)},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)savePos()});
+addEventListener('pagehide',savePos);
+
+async function openPDF(data,name){
+  $('empty').style.display='block';$('empty').textContent='Opening…';
+  pageEls.forEach(d=>{unload(d);io.unobserve(d)});pageEls.length=0;$('pages').innerHTML='';
+  if(curPdf){try{curPdf.destroy()}catch(e){}curPdf=null}
+  curName=name;restoring=true;
+  try{
+    const pdf=curPdf=await pdfjsLib.getDocument({data}).promise;
+    const pages=await Promise.all(Array.from({length:pdf.numPages},(_,k)=>pdf.getPage(k+1)));
+    pages.forEach(p=>{
+      const v=p.getViewport({scale:1});
+      const d=document.createElement('div');d.className='page';
+      d._p=p;d._v0w=v.width;d._v0h=v.height;
+      $('pages').appendChild(d);pageEls.push(d);
+    });
+    $('empty').style.display='none';$('zoom').style.display='flex';
+    layout();
+    let pos=null;try{pos=JSON.parse(localStorage.getItem(POS)||'null')}catch(e){}
+    if(pos&&pos.name===name)scrollToAnchor({i:pos.i,frac:pos.frac},0);else scrollTo(0,0);
+  }catch(err){$('empty').style.display='block';$('empty').textContent='Could not open this PDF.'}
+  setTimeout(()=>{restoring=false},600);
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const buf=await f.arrayBuffer();
+  kvSet('book',{name:f.name,data:buf});
+  await openPDF(new Uint8Array(buf.slice(0)),f.name);
+};
+
+renderList();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+(async()=>{
+  const b=await kvGet('book');
+  if(b&&b.data)await openPDF(new Uint8Array(b.data.slice(0)),b.name);
+})();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body></html>
