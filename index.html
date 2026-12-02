@@ -86,7 +86,7 @@ button.ghost{background:transparent;color:var(--acc)}
   <textarea id="pin" placeholder="Paste the AI's answer here (or a backup you exported)"></textarea>
   <div id="pmsg"></div>
 </div>
-<script src="lib/pdf.min.js"></script>
+<script src="pdf_min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='wortschatz.words',POS='wortschatz.pos',ZK='wortschatz.zoom',HDR=60;
@@ -412,7 +412,7 @@ async function kvSet(k,v){try{const d=await idb();await new Promise((res,rej)=>{
 async function kvGet(k){try{const d=await idb();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return null}}
 
 /* ---------- pages: load/unload as you scroll, zoom inside the app ---------- */
-pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc='pdf_worker_min.js';
 const ZOOMS=[1,1.5,2,2.5,3];
 let zoom=1;try{zoom=parseFloat(localStorage.getItem(ZK))||1}catch(e){}
 if(!ZOOMS.includes(zoom))zoom=1;

@@ -1,5 +1,5 @@
-const CACHE='wortschatz-v2';
-const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','lib/pdf.min.js','lib/pdf.worker.min.js'];
+const CACHE='wortschatz-v3';
+const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','pdf_min.js','pdf_worker_min.js'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
 });
