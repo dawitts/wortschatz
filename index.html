@@ -86,7 +86,7 @@ button.ghost{background:transparent;color:var(--acc)}
   <textarea id="pin" placeholder="Paste the AI's answer here (or a backup you exported)"></textarea>
   <div id="pmsg"></div>
 </div>
-<script src="pdf_min.js"></script>
+<script src="pdf.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='wortschatz.words',POS='wortschatz.pos',ZK='wortschatz.zoom',HDR=60;
@@ -412,7 +412,7 @@ async function kvSet(k,v){try{const d=await idb();await new Promise((res,rej)=>{
 async function kvGet(k){try{const d=await idb();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return null}}
 
 /* ---------- pages: load/unload as you scroll, zoom inside the app ---------- */
-pdfjsLib.GlobalWorkerOptions.workerSrc='pdf_worker_min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
 const ZOOMS=[1,1.5,2,2.5,3];
 let zoom=1;try{zoom=parseFloat(localStorage.getItem(ZK))||1}catch(e){}
 if(!ZOOMS.includes(zoom))zoom=1;
@@ -496,13 +496,16 @@ addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{savePos();hlV
 document.addEventListener('visibilitychange',()=>{if(document.hidden)savePos()});
 addEventListener('pagehide',savePos);
 
-async function openPDF(data,name){
-  $('empty').style.display='block';$('empty').textContent='Opening…';
+async function openPDF(src,name){
+  const msg=t=>{$('empty').style.display='block';$('empty').textContent=t};
+  msg('Opening…');
   pageEls.forEach(d=>{unload(d);io.unobserve(d)});pageEls.length=0;$('pages').innerHTML='';
   if(curPdf){try{curPdf.destroy()}catch(e){}curPdf=null}
   curName=name;restoring=true;
   try{
-    const pdf=curPdf=await pdfjsLib.getDocument({data}).promise;
+    // src is a Blob/File (or an old saved ArrayBuffer); read it once, no extra copy
+    const buf=src instanceof ArrayBuffer?src:await src.arrayBuffer();
+    const pdf=curPdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
     const pages=await Promise.all(Array.from({length:pdf.numPages},(_,k)=>pdf.getPage(k+1)));
     pages.forEach(p=>{
       const v=p.getViewport({scale:1});
@@ -514,21 +517,30 @@ async function openPDF(data,name){
     layout();
     let pos=null;try{pos=JSON.parse(localStorage.getItem(POS)||'null')}catch(e){}
     if(pos&&pos.name===name)scrollToAnchor({i:pos.i,frac:pos.frac},0);else scrollTo(0,0);
-  }catch(err){$('empty').style.display='block';$('empty').textContent='Could not open this PDF.'}
-  setTimeout(()=>{restoring=false},600);
+    return true;
+  }catch(err){
+    console.error(err);
+    const n=err&&err.name||'';
+    msg(n==='PasswordException'?'This PDF is password-protected.'
+      :n==='NotReadableError'||n==='NotFoundError'?'Could not read the file. If it is in Google Drive or the cloud, download it to the phone first, then pick it again.'
+      :'Could not open this PDF: '+(err&&err.message||err));
+    return false;
+  }finally{
+    setTimeout(()=>{restoring=false},600);
+  }
 }
 $('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  const buf=await f.arrayBuffer();
-  kvSet('book',{name:f.name,data:buf});
-  await openPDF(new Uint8Array(buf.slice(0)),f.name);
+  const inp=e.target,f=inp.files&&inp.files[0];if(!f)return;
+  const ok=await openPDF(f,f.name);
+  if(ok)kvSet('book',{name:f.name,data:f}); // save the file itself (a Blob), only after it opened fine
+  inp.value=''; // so picking the same file again works
 };
 
 renderList();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 (async()=>{
   const b=await kvGet('book');
-  if(b&&b.data)await openPDF(new Uint8Array(b.data.slice(0)),b.name);
+  if(b&&b.data)await openPDF(b.data,b.name);
 })();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
