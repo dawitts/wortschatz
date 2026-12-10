@@ -383,27 +383,31 @@ function tapAt(x,y){
 }
 function attachLongPress(el){
   let timer,sx,sy,t0=0,fired=false,moved=false;
-  el.addEventListener('contextmenu',e=>e.preventDefault());
+  function fire(){
+    if(fired)return;
+    fired=true;
+    const h=wordAt(sx,sy);
+    if(!h)return toast('No word found here – try pressing right on a word');
+    const ex=words.find(w=>w.word.toLowerCase()===h.word.toLowerCase());
+    if(ex){
+      if(ex.k){ex.k=false;persist();renderList();return toast('Marked as new again: '+ex.word,()=>{ex.k=true;persist();renderList()})}
+      return toast('Already saved: '+h.word);
+    }
+    words.push(h);persist();renderList();
+    toast('Saved: '+h.word,()=>{const i=words.indexOf(h);if(i>-1){words.splice(i,1);persist();renderList()}});
+    if(navigator.vibrate)navigator.vibrate(30);
+  }
+  // Android Chrome sends "contextmenu" on a long press: use it as a backup trigger
+  el.addEventListener('contextmenu',e=>{e.preventDefault();if(!fired&&!moved){if(e.clientX||e.clientY){sx=e.clientX;sy=e.clientY}clearTimeout(timer);fire()}});
   el.addEventListener('pointerdown',e=>{
     sx=e.clientX;sy=e.clientY;t0=Date.now();fired=false;moved=false;
     clearTimeout(timer);
-    timer=setTimeout(()=>{
-      fired=true;
-      const h=wordAt(sx,sy);if(!h)return;
-      const ex=words.find(w=>w.word.toLowerCase()===h.word.toLowerCase());
-      if(ex){
-        if(ex.k){ex.k=false;persist();renderList();return toast('Marked as new again: '+ex.word,()=>{ex.k=true;persist();renderList()})}
-        return toast('Already saved: '+h.word);
-      }
-      words.push(h);persist();renderList();
-      toast('Saved: '+h.word,()=>{const i=words.indexOf(h);if(i>-1){words.splice(i,1);persist();renderList()}});
-      if(navigator.vibrate)navigator.vibrate(30);
-    },420);
+    timer=setTimeout(fire,420);
   });
   const cancel=()=>clearTimeout(timer);
   el.addEventListener('pointerup',()=>{cancel();if(!fired&&!moved&&Date.now()-t0<400)tapAt(sx,sy)});
-  el.addEventListener('pointercancel',cancel);
-  el.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>10){moved=true;cancel()}});
+  el.addEventListener('pointercancel',()=>{ /* keep the timer: Android may cancel while the finger is still down */ });
+  el.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>16){moved=true;cancel()}});
 }
 
 /* ---------- storage: remember the book and the place ---------- */
@@ -532,7 +536,7 @@ async function openPDF(src,name){
 $('file').onchange=async e=>{
   const inp=e.target,f=inp.files&&inp.files[0];if(!f)return;
   const ok=await openPDF(f,f.name);
-  if(ok)kvSet('book',{name:f.name,data:f}); // save the file itself (a Blob), only after it opened fine
+  if(ok)kvSet('book',{name:f.name,data:new Blob([await f.arrayBuffer()])}); // save the file itself (a Blob), only after it opened fine
   inp.value=''; // so picking the same file again works
 };
 
