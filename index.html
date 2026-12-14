@@ -201,13 +201,48 @@ function renderList(){
   });
   if(!words.length)$('list').innerHTML='<p style="color:var(--mut)">No words yet.</p>';
 }
+const PROMPT_HEAD=String.raw`You are a German teacher writing in the witty, intuitive style of "Your Daily German" (Emanuel). Unpack words by revealing their literal mental picture and actual street usage—no dry textbook linguistics, zero filler words.
+
+I will provide German words (single words, compounds, or idioms).
+
+For every word, output EXACTLY this 4-line format:
+
+[word] ([English meaning], [part of speech/gender])
+The Logic: [Max 20 words. Literal root/prefix breakdown showing the visual "aha!" connection.]
+Best Friends: [Max 20 words. Direct formula of key partner verb/preposition + case, followed by ONE tiny bracketed example.]
+Mnemonic: [Max 15 words. A vivid, punchy hook or image linking root sound to meaning.]
+
+STRICT CONSTRAINTS:
+- No filler meta-language (e.g., avoid "Always team up with...", "Think of a person who...").
+- Max 1 sentence per field.
+- Keep examples ultra-short (under 8 words).
+
+---
+
+Examples of target brevity:
+
+der Vortrag (presentation / lecture, m.)
+The Logic: vor (forward/front) + tragen (to carry) → you literally carry your ideas out in front of the room.
+Best Friends: einen Vortrag halten über + Akk. [z.B. "Er hielt einen Vortrag über KI."]
+Mnemonic: Picture carrying (tragen) slides out in front (vor) of a crowd.
+
+bestrafen (to punish, v.)
+The Logic: From Strafe (punishment) + straff (tight) with be- (targeting someone) → tightening the screws on somebody.
+Best Friends: hart/streng bestrafen für + Akk. [z.B. "Sie wurde für die Verspätung bestraft."]
+Mnemonic: A strict boss strafes you with extra work.
+
+der Kummerkasten (suggestion/complaint box, m.)
+The Logic: Kummer (grief) + Kasten (box) → a literal receptacle where people dump their misery.
+Best Friends: für jemanden der Kummerkasten sein (to be someone’s emotional dumping ground).
+Mnemonic: A box where customers cumber you with grief.
+
+sich verlassen auf (to rely on, v. refl.)
+The Logic: ver- (away) + lassen (let go) → you "let yourself fall away" onto someone trusting they'll catch you.
+Best Friends: sich blind / voll verlassen auf + Akk. [z.B. "Ich verlasse mich auf dich!"]
+Mnemonic: Trust-fall: you let go (lassen) onto an awfully (auf) dependable friend.`;
 function buildPrompt(){
   const list=words.filter(w=>!w.k).map(w=>'- '+w.word+(w.ctx?'  (context: “'+w.ctx+'”)':'')).join('\n');
-  return 'I will give you German words (either grouped, smushed together, or in phrases). For every word:\n'+
-  'Separate and identify it clearly with its meaning (and article if it\'s a noun).\n'+
-  'Explain it using logic and a mnemonic.\n'+
-  'Crucial: If the word is derived from a root (e.g., compound, prefixed verb, or noun base), you must also mnemonize/logically explain that core root word (e.g., for bestraft, explain the root die Strafe).\n'+
-  'Keep each word strictly to a maximum of 2 lines.\n\nWords:\n'+list;
+  return PROMPT_HEAD+'\n\n---\n\nWords:\n'+list;
 }
 async function copyText(t){
   try{await navigator.clipboard.writeText(t);return true}catch(e){
@@ -278,8 +313,11 @@ function splitHead(s){
 function parseAnswer(txt){
   txt=txt.replace(/\\(?:rightarrow|to)\b/g,'→').replace(/\$/g,'');
   const miss=[];let hit=0;
-  txt.replace(/\r/g,'').split(/\n\s*\n|\n(?=\s*[-*•]\s+\S)/).forEach(b=>{
-    const flat=b.replace(/\s+/g,' ').trim().replace(/^[-*•]\s+/,'');
+  txt=txt.replace(/\*\*/g,'').replace(/\r/g,'').replace(/\n(?=[^\n]+\n\s*The Logic:)/g,'\n\n');
+  txt.split(/\n\s*\n|\n(?=\s*[-*•]\s+\S)/).forEach(b=>{
+    const lines=b.split('\n').map(x=>x.trim()).filter(Boolean);
+    const fmt4=lines.length>1&&/^(?:[-*•]\s*)?[^:]*\([^)]*\)\s*$/.test(lines[0])&&/^The Logic:/i.test(lines[1]);
+    const flat=fmt4?lines[0].replace(/^[-*•]\s*/,'')+': '+lines.slice(1).join(' '):b.replace(/\s+/g,' ').trim().replace(/^[-*•]\s+/,'');
     const at=splitHead(flat);
     if(at<1)return;
     const head=flat.slice(0,at).trim();
@@ -291,7 +329,7 @@ function parseAnswer(txt){
     }
     if(!e&&main)e=lookup(main.split(' ')[0],true);
     if(!e){miss.push(main||head);return}
-    e.m=flat.replace(/\s+((?:Logic\/Mnemonic|Root\/Mnemonic|Mnemonic|Logic):)/g,'\n$1');
+    e.m=flat.replace(/\s+((?:Logic\/Mnemonic|Root\/Mnemonic|Mnemonic|The Logic|Best Friends|Logic):)/g,'\n$1').replace(/^([^:\n]*?\)):\s/,'$1\n');
     hit++;
   });
   return {hit,miss};
